@@ -125,46 +125,55 @@ export function AuthProvider({ children }) {
       }
 
       if (data.user) {
-        // Insert student profile row into Supabase
-        const { error: profileError } = await supabase.from('students').insert([
-          {
-            id: data.user.id,
-            name,
-            college,
-            branch,
-            year,
-            budget: 5000,
-            lifestyle_preferences: {},
-            interests: ['Technology', 'College Events'],
-            languages: ['English', 'Hindi'],
-          },
-        ]);
-        if (profileError) console.error('Error creating student row:', profileError);
+        // Attempt creating profile in students table if session exists
+        if (data.session) {
+          const { error: profileError } = await supabase.from('students').upsert([
+            {
+              id: data.user.id,
+              name,
+              college: college || 'YCCE',
+              branch: branch || 'Computer Technology',
+              year: year || '3rd Year',
+              budget: 5500,
+              lifestyle_preferences: {},
+              interests: ['Technology', 'College Events'],
+              languages: ['English', 'Hindi'],
+            },
+          ]);
+          if (profileError) console.error('Error creating student row:', profileError);
+          setUser(data.user);
+          await fetchStudentProfile(data.user.id);
+        }
       }
+
       setLoading(false);
-      return data;
+      return {
+        user: data.user,
+        session: data.session,
+        requiresEmailConfirmation: !data.session,
+      };
     } else {
-      // Local demo sign up
-      const mockUser = { id: `demo_${Date.now()}`, email };
+      // Local self-service signup fallback
+      const mockUser = { id: `user_${Date.now()}`, email };
       const mockProfile = {
         id: mockUser.id,
-        name,
+        name: name || email.split('@')[0],
         college: college || 'YCCE',
-        branch: branch || 'Computer Science',
-        year: year || '2nd Year',
+        branch: branch || 'Computer Technology',
+        year: year || '3rd Year',
         budget: 5500,
         lifestyle_preferences: {},
-        interests: ['Tech', 'Sports'],
+        interests: ['Coding', 'Gaming'],
         languages: ['English', 'Hindi'],
       };
 
       setUser(mockUser);
       setStudentProfile(mockProfile);
-      setIsDemoUser(true);
+      setIsDemoUser(false);
       localStorage.setItem('campusnest_demo_user', JSON.stringify(mockUser));
       localStorage.setItem('campusnest_demo_profile', JSON.stringify(mockProfile));
       setLoading(false);
-      return { user: mockUser };
+      return { user: mockUser, session: true, requiresEmailConfirmation: false };
     }
   };
 
@@ -175,25 +184,56 @@ export function AuthProvider({ children }) {
         email,
         password,
       });
+
       if (error) {
         setLoading(false);
+        // User-friendly mapped errors
+        if (error.message.includes('Invalid login credentials')) {
+          throw new Error('Incorrect email or password. Please verify your credentials or sign up.');
+        } else if (error.message.includes('Email not confirmed')) {
+          throw new Error('Please confirm your email address via the link sent to your inbox before logging in.');
+        }
         throw error;
       }
+
       setUser(data.user);
       await fetchStudentProfile(data.user.id);
       setLoading(false);
       return data;
     } else {
-      // Local demo sign in
-      const mockUser = { id: 's101', email: email || 'aarav.sharma@ycce.edu' };
-      const mockProfile = MOCK_STUDENTS[0];
-      setUser(mockUser);
-      setStudentProfile(mockProfile);
-      setIsDemoUser(true);
-      localStorage.setItem('campusnest_demo_user', JSON.stringify(mockUser));
-      localStorage.setItem('campusnest_demo_profile', JSON.stringify(mockProfile));
+      // Local self-service sign in fallback
+      const savedUser = localStorage.getItem('campusnest_demo_user');
+      const savedProfile = localStorage.getItem('campusnest_demo_profile');
+      let localUser = null;
+      let localProfile = null;
+
+      if (savedUser && savedProfile && JSON.parse(savedUser).email === email) {
+        localUser = JSON.parse(savedUser);
+        localProfile = JSON.parse(savedProfile);
+      } else {
+        const cleanName = email.split('@')[0].replace('.', ' ');
+        const formattedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+        localUser = { id: `user_${Date.now()}`, email };
+        localProfile = {
+          id: localUser.id,
+          name: formattedName,
+          college: 'YCCE',
+          branch: 'Computer Technology',
+          year: '3rd Year',
+          budget: 5500,
+          lifestyle_preferences: {},
+          interests: ['Coding', 'Gaming'],
+          languages: ['English', 'Hindi'],
+        };
+      }
+
+      setUser(localUser);
+      setStudentProfile(localProfile);
+      setIsDemoUser(false);
+      localStorage.setItem('campusnest_demo_user', JSON.stringify(localUser));
+      localStorage.setItem('campusnest_demo_profile', JSON.stringify(localProfile));
       setLoading(false);
-      return { user: mockUser };
+      return { user: localUser };
     }
   };
 

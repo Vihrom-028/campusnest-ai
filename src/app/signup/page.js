@@ -24,6 +24,7 @@ export default function SignUpPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [emailConfirmationNotice, setEmailConfirmationNotice] = useState(false);
 
   const handleChange = (e) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -49,8 +50,12 @@ export default function SignUpPage() {
     setLoading(true);
 
     try {
-      await signUp(formData);
-      router.push('/profile');
+      const result = await signUp(formData);
+      if (result.requiresEmailConfirmation) {
+        setEmailConfirmationNotice(true);
+      } else {
+        router.push('/profile');
+      }
     } catch (err) {
       setError(err.message || 'Failed to create student account. Email may already be registered.');
     } finally {
@@ -75,12 +80,31 @@ export default function SignUpPage() {
         </div>
 
         <Card className="p-6 md:p-8 space-y-6">
-          {error && (
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+          {emailConfirmationNotice ? (
+            <div className="text-center py-6 space-y-4">
+              <div className="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto">
+                <Mail className="w-7 h-7" />
+              </div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                Verification Email Sent!
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                We've sent a confirmation link to <span className="font-semibold text-slate-800 dark:text-slate-200">{formData.email}</span>. Please click the link in your inbox to verify your account, then log in.
+              </p>
+              <Link href="/login">
+                <Button className="w-full mt-2" size="md">
+                  Go to Login Page
+                </Button>
+              </Link>
             </div>
-          )}
+          ) : (
+            <>
+              {error && (
+                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
@@ -212,6 +236,8 @@ export default function SignUpPage() {
               Log In
             </Link>
           </div>
+          </>
+        )}
         </Card>
       </div>
     </div>
