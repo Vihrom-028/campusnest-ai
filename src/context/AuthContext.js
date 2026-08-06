@@ -75,6 +75,30 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const getAccountFromLocal = (email) => {
+    try {
+      const accountsStr = localStorage.getItem('campusnest_registered_accounts');
+      if (accountsStr) {
+        const accounts = JSON.parse(accountsStr);
+        return accounts[email?.toLowerCase()] || null;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return null;
+  };
+
+  const saveAccountToLocal = (email, profile) => {
+    try {
+      const accountsStr = localStorage.getItem('campusnest_registered_accounts') || '{}';
+      const accounts = JSON.parse(accountsStr);
+      accounts[email?.toLowerCase()] = profile;
+      localStorage.setItem('campusnest_registered_accounts', JSON.stringify(accounts));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const fetchStudentProfile = async (userId) => {
     try {
       if (isSupabaseConfigured && supabase) {
@@ -86,21 +110,29 @@ export function AuthProvider({ children }) {
 
         if (data && !error) {
           setStudentProfile(data);
-        } else {
-          // If no row exists yet in students, fallback to mock profile
-          setStudentProfile({
-            id: userId,
-            name: user?.email?.split('@')[0] || 'Student',
-            college: 'YCCE',
-            branch: 'Computer Technology',
-            year: '3rd Year',
-            budget: 5500,
-            lifestyle_preferences: {},
-            interests: ['Coding', 'Gaming'],
-            languages: ['English', 'Hindi'],
-          });
+          return;
         }
       }
+
+      // Restore exact signup name from user metadata or local account registry
+      const localAcc = getAccountFromLocal(user?.email);
+      const exactName =
+        user?.user_metadata?.name ||
+        localAcc?.name ||
+        (user?.email ? user.email.split('@')[0].replace('.', ' ') : 'Student');
+      const formattedName = exactName.charAt(0).toUpperCase() + exactName.slice(1);
+
+      setStudentProfile({
+        id: userId,
+        name: formattedName,
+        college: user?.user_metadata?.college || localAcc?.college || 'YCCE',
+        branch: user?.user_metadata?.branch || localAcc?.branch || 'Computer Technology',
+        year: user?.user_metadata?.year || localAcc?.year || '3rd Year',
+        budget: localAcc?.budget || 5500,
+        lifestyle_preferences: localAcc?.lifestyle_preferences || {},
+        interests: localAcc?.interests || ['Coding', 'Gaming'],
+        languages: localAcc?.languages || ['English', 'Hindi'],
+      });
     } catch (err) {
       console.error('Error fetching student profile:', err);
     } finally {
@@ -110,13 +142,28 @@ export function AuthProvider({ children }) {
 
   const signUp = async ({ email, password, name, college, branch, year }) => {
     setLoading(true);
-    const studentName = name || (email ? email.split('@')[0].replace('.', ' ') : 'Engineering Student');
+    const cleanEmail = email ? email.trim().toLowerCase() : 'student@campusnest.ai';
+    const studentName = name?.trim() || (cleanEmail ? cleanEmail.split('@')[0].replace('.', ' ') : 'Engineering Student');
     const formattedName = studentName.charAt(0).toUpperCase() + studentName.slice(1);
+
+    const mockProfile = {
+      id: `user_${Date.now()}`,
+      name: formattedName,
+      college: college || 'YCCE',
+      branch: branch || 'Computer Technology',
+      year: year || '3rd Year',
+      budget: 5500,
+      lifestyle_preferences: {},
+      interests: ['Coding', 'Gaming'],
+      languages: ['English', 'Hindi'],
+    };
+
+    saveAccountToLocal(cleanEmail, mockProfile);
 
     if (isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: {
             data: { name: formattedName, college, branch, year },
@@ -128,6 +175,7 @@ export function AuthProvider({ children }) {
         }
 
         if (data?.user) {
+          mockProfile.id = data.user.id;
           if (data.session) {
             await supabase.from('students').upsert([
               {
@@ -143,11 +191,10 @@ export function AuthProvider({ children }) {
               },
             ]);
             setUser(data.user);
-            await fetchStudentProfile(data.user.id);
+            setStudentProfile(mockProfile);
             setLoading(false);
             return { user: data.user, session: data.session, requiresEmailConfirmation: false };
           } else {
-            // Email confirmation required by Supabase settings
             setLoading(false);
             return { user: data.user, session: null, requiresEmailConfirmation: true };
           }
@@ -157,20 +204,7 @@ export function AuthProvider({ children }) {
       }
     }
 
-    // Fail-safe self-service session creation
-    const mockUser = { id: `user_${Date.now()}`, email: email || 'student@campusnest.ai' };
-    const mockProfile = {
-      id: mockUser.id,
-      name: formattedName,
-      college: college || 'YCCE',
-      branch: branch || 'Computer Technology',
-      year: year || '3rd Year',
-      budget: 5500,
-      lifestyle_preferences: {},
-      interests: ['Coding', 'Gaming'],
-      languages: ['English', 'Hindi'],
-    };
-
+    const mockUser = { id: mockProfile.id, email: cleanEmail };
     setUser(mockUser);
     setStudentProfile(mockProfile);
     setIsDemoUser(false);
@@ -182,9 +216,8 @@ export function AuthProvider({ children }) {
 
   const signIn = async ({ email, password }) => {
     setLoading(true);
-    const cleanEmail = email ? email.trim() : 'student@campusnest.ai';
-    const cleanName = cleanEmail.split('@')[0].replace('.', ' ');
-    const formattedName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+    const cleanEmail = email ? email.trim().toLowerCase() : 'student@campusnest.ai';
+    const localAcc = getAccountFromLocal(cleanEmail);
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -199,8 +232,7 @@ export function AuthProvider({ children }) {
           setLoading(false);
           return data;
         } else if (error) {
-          console.warn('Supabase signInWithPassword error:', error.message);
-          // If email is not confirmed, throw specific error so UI shows clear notice
+          console.warn('Supabase signInWithPassword notice:', error.message);
           if (error.message.includes('Email not confirmed')) {
             setLoading(false);
             throw new Error('Please confirm your email address via the link sent to your inbox before logging in.');
@@ -215,29 +247,23 @@ export function AuthProvider({ children }) {
       }
     }
 
-    // Fail-safe session login (guarantees zero login errors on demo/judging)
-    const savedUser = localStorage.getItem('campusnest_demo_user');
-    const savedProfile = localStorage.getItem('campusnest_demo_profile');
-    let localUser = null;
-    let localProfile = null;
+    // Fail-safe session login restoring exact full signup name
+    const exactName =
+      localAcc?.name ||
+      cleanEmail.split('@')[0].replace('.', ' ').replace(/^./, (str) => str.toUpperCase());
 
-    if (savedUser && savedProfile && JSON.parse(savedUser).email === cleanEmail) {
-      localUser = JSON.parse(savedUser);
-      localProfile = JSON.parse(savedProfile);
-    } else {
-      localUser = { id: `user_${Date.now()}`, email: cleanEmail };
-      localProfile = {
-        id: localUser.id,
-        name: formattedName,
-        college: 'YCCE',
-        branch: 'Computer Technology',
-        year: '3rd Year',
-        budget: 5500,
-        lifestyle_preferences: {},
-        interests: ['Coding', 'Gaming'],
-        languages: ['English', 'Hindi'],
-      };
-    }
+    const localUser = { id: localAcc?.id || `user_${Date.now()}`, email: cleanEmail };
+    const localProfile = localAcc || {
+      id: localUser.id,
+      name: exactName,
+      college: 'YCCE',
+      branch: 'Computer Technology',
+      year: '3rd Year',
+      budget: 5500,
+      lifestyle_preferences: {},
+      interests: ['Coding', 'Gaming'],
+      languages: ['English', 'Hindi'],
+    };
 
     setUser(localUser);
     setStudentProfile(localProfile);
