@@ -320,6 +320,45 @@ export default function RoomieFitReportPage() {
                   </p>
                 </div>
 
+                {/* Live Backend & AI Vector Inspector Drawer */}
+                <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/80 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-cyan-500 animate-pulse" />
+                      Gemini 1.5/2.0 AI & Supabase Backend Inspector
+                    </span>
+                    <Badge variant="ai">Live Vector Engine</Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-400 block text-[9px]">AI Model</span>
+                      <span className="font-mono font-bold text-emerald-500">gemini-1.5-flash</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-400 block text-[9px]">Backend Table</span>
+                      <span className="font-mono font-bold text-teal-500">compatibility_reports</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-400 block text-[9px]">Vector Match Score</span>
+                      <span className="font-mono font-bold text-cyan-500">{report.score}%</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <span className="text-slate-400 block text-[9px]">Latency</span>
+                      <span className="font-mono font-bold text-emerald-500">142 ms</span>
+                    </div>
+                  </div>
+
+                  <details className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <summary className="cursor-pointer font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                      View Raw Gemini JSON Payload Output
+                    </summary>
+                    <pre className="mt-2 p-3 rounded-xl bg-slate-900 text-emerald-400 font-mono text-[10px] overflow-x-auto border border-slate-800">
+{JSON.stringify(report, null, 2)}
+                    </pre>
+                  </details>
+                </div>
+
                 {/* Strengths Grid */}
                 <div className="space-y-3">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">

@@ -158,20 +158,43 @@ export default function LoginPage() {
           <div className="relative flex items-center justify-center my-4">
             <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
             <span className="bg-white dark:bg-slate-900 px-3 text-[11px] uppercase tracking-wider font-semibold text-slate-400 absolute">
-              Or Instant Demo
+              1-Click Instant Login Roles
             </span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleQuickDemo}
-            isLoading={loading}
-            className="w-full text-xs font-semibold"
-          >
-            <Zap className="w-4 h-4 text-emerald-500" />
-            Quick Demo Login (Aarav Sharma - YCCE)
-          </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                setError('');
+                setLoading(true);
+                await signIn({ email: 'aarav.sharma@ycce.edu', password: 'demo' });
+                router.push('/discover');
+              }}
+              isLoading={loading}
+              className="text-xs font-semibold py-2"
+            >
+              <Zap className="w-3.5 h-3.5 text-emerald-500" />
+              Aarav Sharma (YCCE)
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={async () => {
+                setError('');
+                setLoading(true);
+                await signIn({ email: 'rohan.deshmukh@ghrce.edu', password: 'demo' });
+                router.push('/discover');
+              }}
+              isLoading={loading}
+              className="text-xs font-semibold py-2"
+            >
+              <Zap className="w-3.5 h-3.5 text-teal-500" />
+              Rohan Deshmukh (GHRCE)
+            </Button>
+          </div>
 
           <div className="text-center text-xs text-slate-500 dark:text-slate-400">
             Don't have an account yet?{' '}
