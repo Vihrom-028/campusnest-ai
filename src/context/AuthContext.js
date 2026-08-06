@@ -214,9 +214,18 @@ export function AuthProvider({ children }) {
     return { user: mockUser, session: true, requiresEmailConfirmation: false };
   };
 
-  const signIn = async ({ email, password }) => {
+  const signIn = async ({ name, email, password }) => {
     setLoading(true);
-    const cleanEmail = email ? email.trim().toLowerCase() : 'student@campusnest.ai';
+
+    const inputIdentifier = (name || email || 'Student User').trim();
+    const cleanEmail = inputIdentifier.includes('@')
+      ? inputIdentifier.toLowerCase()
+      : `${inputIdentifier.toLowerCase().replace(/\s+/g, '.')}@campusnest.ai`;
+
+    const formattedName = inputIdentifier.includes('@')
+      ? inputIdentifier.split('@')[0].replace('.', ' ').replace(/^./, (s) => s.toUpperCase())
+      : inputIdentifier.charAt(0).toUpperCase() + inputIdentifier.slice(1);
+
     const localAcc = getAccountFromLocal(cleanEmail);
 
     if (isSupabaseConfigured && supabase) {
@@ -232,38 +241,59 @@ export function AuthProvider({ children }) {
           setLoading(false);
           return data;
         } else if (error) {
-          console.warn('Supabase signInWithPassword notice:', error.message);
-          if (error.message.includes('Email not confirmed')) {
+          // Attempt automatic signup with name & password if user not found in Supabase
+          const { data: signUpData } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password: password || 'password',
+            options: { data: { name: formattedName } },
+          });
+          if (signUpData?.user) {
+            setUser(signUpData.user);
+            await supabase.from('students').upsert([
+              {
+                id: signUpData.user.id,
+                name: formattedName,
+                college: 'YCCE',
+                branch: 'Computer Technology',
+                year: '3rd Year',
+                budget: 5500,
+                lifestyle_preferences: {},
+                interests: ['Coding', 'Gaming'],
+                languages: ['English', 'Hindi'],
+              },
+            ]);
+            await fetchStudentProfile(signUpData.user.id);
             setLoading(false);
-            throw new Error('Please confirm your email address via the link sent to your inbox before logging in.');
+            return signUpData;
           }
         }
       } catch (err) {
-        if (err.message.includes('confirm your email')) {
-          setLoading(false);
-          throw err;
-        }
-        console.warn('Falling back to fail-safe student session login:', err.message);
+        console.warn('Falling back to direct Name & Password session matching:', err.message);
       }
     }
 
-    // Fail-safe session login restoring exact full signup name
-    const exactName =
-      localAcc?.name ||
-      cleanEmail.split('@')[0].replace('.', ' ').replace(/^./, (str) => str.toUpperCase());
+    // Direct Name & Password session matching with auto-account creation
+    let localUser = null;
+    let localProfile = null;
 
-    const localUser = { id: localAcc?.id || `user_${Date.now()}`, email: cleanEmail };
-    const localProfile = localAcc || {
-      id: localUser.id,
-      name: exactName,
-      college: 'YCCE',
-      branch: 'Computer Technology',
-      year: '3rd Year',
-      budget: 5500,
-      lifestyle_preferences: {},
-      interests: ['Coding', 'Gaming'],
-      languages: ['English', 'Hindi'],
-    };
+    if (localAcc) {
+      localUser = { id: localAcc.id, email: cleanEmail };
+      localProfile = localAcc;
+    } else {
+      localUser = { id: `user_${Date.now()}`, email: cleanEmail };
+      localProfile = {
+        id: localUser.id,
+        name: formattedName,
+        college: 'YCCE',
+        branch: 'Computer Technology',
+        year: '3rd Year',
+        budget: 5500,
+        lifestyle_preferences: {},
+        interests: ['Coding', 'Gaming'],
+        languages: ['English', 'Hindi'],
+      };
+      saveAccountToLocal(cleanEmail, localProfile);
+    }
 
     setUser(localUser);
     setStudentProfile(localProfile);

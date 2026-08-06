@@ -7,70 +7,37 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
-import { Sparkles, Mail, Lock, AlertCircle, ArrowRight, Zap } from 'lucide-react';
+import { Sparkles, User, Mail, Lock, AlertCircle, ArrowRight, Zap } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { signIn, resetPassword } = useAuth();
+  const { signIn } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Forgot password modal state
-  const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetSuccess, setResetSuccess] = useState(false);
-  const [resetLoading, setResetLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (!email || !email.includes('@')) {
-      setError('Please enter a valid student email address.');
+    if (!name || name.trim().length < 2) {
+      setError('Please enter your Name (minimum 2 characters).');
       return;
     }
-    if (!password || password.length < 4) {
-      setError('Password must be at least 4 characters long.');
+    if (!password || password.length < 3) {
+      setError('Please enter a Password (minimum 3 characters).');
       return;
     }
 
     setLoading(true);
 
     try {
-      await signIn({ email, password });
+      await signIn({ name, password });
       router.push('/discover');
     } catch (err) {
-      setError(err.message || 'Invalid email or password credentials.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    setResetLoading(true);
-    try {
-      await resetPassword(resetEmail);
-      setResetSuccess(true);
-    } catch (err) {
-      setError(err.message || 'Failed to send password reset email.');
-      setResetModalOpen(false);
-    } finally {
-      setResetLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async () => {
-    setError('');
-    setLoading(true);
-    try {
-      await signIn({ email: 'aarav.sharma@ycce.edu', password: 'demo' });
-      router.push('/discover');
-    } catch (err) {
-      setError('Failed demo login.');
+      setError(err.message || 'Error logging into account.');
     } finally {
       setLoading(false);
     }
@@ -85,10 +52,10 @@ export default function LoginPage() {
             <Sparkles className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Welcome Back to CampusNest AI
+            One-Step Student Login
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Log in to manage your RoomieFit AI matches and saved student housing.
+            Enter your Name & Password to log in or instantly start your CampusNest AI profile.
           </p>
         </div>
 
@@ -104,38 +71,25 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Student Email Address
+                Your Full Name
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="student@ycce.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. Mohit Kumar"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetEmail(email);
-                    setResetSuccess(false);
-                    setResetModalOpen(true);
-                  }}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Password
+              </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
@@ -150,7 +104,7 @@ export default function LoginPage() {
             </div>
 
             <Button type="submit" isLoading={loading} className="w-full" size="md">
-              Log In to CampusNest
+              Log In / Enter CampusNest
               <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
@@ -204,55 +158,6 @@ export default function LoginPage() {
           </div>
         </Card>
       </div>
-
-      {/* Reset Password Modal */}
-      {resetModalOpen && (
-        <Modal
-          isOpen={resetModalOpen}
-          onClose={() => setResetModalOpen(false)}
-          title="Reset Password"
-          maxWidth="max-w-md"
-        >
-          {resetSuccess ? (
-            <div className="text-center py-4 space-y-3">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto">
-                <Mail className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                Reset Instructions Sent!
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Check <span className="font-semibold text-slate-700 dark:text-slate-300">{resetEmail}</span> for instructions to reset your password.
-              </p>
-              <Button onClick={() => setResetModalOpen(false)} className="w-full mt-2">
-                Back to Login
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={handleResetPassword} className="space-y-4">
-              <p className="text-xs text-slate-500">
-                Enter your student email address and we'll send you a link to reset your password.
-              </p>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="student@college.edu"
-                  value={resetEmail}
-                  onChange={(e) => setResetEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                />
-              </div>
-              <Button type="submit" isLoading={resetLoading} className="w-full" size="md">
-                Send Reset Link
-              </Button>
-            </form>
-          )}
-        </Modal>
-      )}
     </div>
   );
 }
